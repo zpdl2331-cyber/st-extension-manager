@@ -585,30 +585,50 @@ async function openExtensionManagerModal() {
     renderList();
   };
 
+  let presetApplying = false;
   const renderPresets = () => {
     const bar = wrap.querySelector("#exm_preset_bar");
     if (!bar) return;
     bar.innerHTML = `<span style="font-weight:700; font-size:0.84em;">💾 모드 저장:</span>`;
+    const curDisabledNow = getDisabledSet();
     (s.presets || []).forEach((p, idx) => {
       const chip = document.createElement("span");
       chip.className = "exm-preset-chip";
+      const pDisabled = new Set(p.disabled || []);
+      pDisabled.delete(SELF_EXT_KEY);
+      const isSame = allMetas.every((m) => {
+        if (m.name === SELF_EXT_KEY) return true;
+        return pDisabled.has(m.name) === curDisabledNow.has(m.name);
+      });
+      if (isSame) chip.classList.add("is-active");
       chip.innerHTML = `<span class="exm-preset-apply"></span><span class="exm-preset-del" title="삭제">×</span>`;
       chip.querySelector(".exm-preset-apply").textContent = p.name;
-      chip.querySelector(".exm-preset-apply").addEventListener("click", async () => {
-        const targetDisabled = new Set(p.disabled || []);
-        targetDisabled.delete(SELF_EXT_KEY);
-        const curDisabled = getDisabledSet();
-        for (const m of allMetas) {
-          if (m.name === SELF_EXT_KEY) continue;
-          const shouldDisable = targetDisabled.has(m.name);
-          const isDisabled = curDisabled.has(m.name);
-          if (shouldDisable && !isDisabled) await disableExtension(m.name, false);
-          if (!shouldDisable && isDisabled) await enableExtension(m.name, false);
+      chip.addEventListener("click", async () => {
+        if (presetApplying) return;
+        presetApplying = true;
+        chip.classList.add("is-busy");
+        try {
+          const targetDisabled = new Set(p.disabled || []);
+          targetDisabled.delete(SELF_EXT_KEY);
+          const curDisabled = getDisabledSet();
+          const tasks = [];
+          for (const m of allMetas) {
+            if (m.name === SELF_EXT_KEY) continue;
+            const shouldDisable = targetDisabled.has(m.name);
+            const isDisabled = curDisabled.has(m.name);
+            if (shouldDisable && !isDisabled) tasks.push(disableExtension(m.name, false));
+            if (!shouldDisable && isDisabled) tasks.push(enableExtension(m.name, false));
+          }
+          await Promise.all(tasks);
+          pendingReload = true;
+          wrap.querySelector("#exm_reload_bar")?.classList.add("is-visible");
+          renderPresets();
+          renderList();
+          toastr?.success?.(`'${p.name}' 모드로 맞췄어요! 새로고침하면 적용됩니다.`, "📦 확장 매니저");
+        } finally {
+          presetApplying = false;
+          chip.classList.remove("is-busy");
         }
-        pendingReload = true;
-        wrap.querySelector("#exm_reload_bar")?.classList.add("is-visible");
-        renderList();
-        toastr?.success?.(`'${p.name}' 모드로 맞췄어요! 새로고침하면 적용됩니다.`, "📦 확장 매니저");
       });
       chip.querySelector(".exm-preset-del").addEventListener("click", (e) => {
         e.stopPropagation();
