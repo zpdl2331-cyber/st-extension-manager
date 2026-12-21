@@ -21,8 +21,6 @@ const DEFAULT_SETTINGS = {
   categories: [...DEFAULT_CATEGORIES],
   // { [extName]: { summary: string, tag: string } }
   notes: {},
-  // [{ name: string, disabled: string[] }]
-  presets: [],
 };
 
 let pendingReload = false;
@@ -454,8 +452,6 @@ async function openExtensionManagerModal() {
       </div>
     </div>
 
-    <div class="exm-preset-bar" id="exm_preset_bar"></div>
-
     <div class="exm-update-bar" id="exm_update_bar">
       <span id="exm_update_text">⬆️ 새 업데이트가 있습니다!</span>
       <button type="button" id="exm_batch_update" class="menu_button exm-primary-btn exm-mini-btn">🚀 일괄 업데이트</button>
@@ -583,85 +579,6 @@ async function openExtensionManagerModal() {
     };
     saveSettings();
     renderList();
-  };
-
-  let presetApplying = false;
-  const renderPresets = () => {
-    const bar = wrap.querySelector("#exm_preset_bar");
-    if (!bar) return;
-    bar.innerHTML = `<span style="font-weight:700; font-size:0.84em;">💾 모드 저장:</span>`;
-    const curDisabledNow = getDisabledSet();
-    (s.presets || []).forEach((p, idx) => {
-      const chip = document.createElement("span");
-      chip.className = "exm-preset-chip";
-      const pDisabled = new Set(p.disabled || []);
-      pDisabled.delete(SELF_EXT_KEY);
-      const isSame = allMetas.every((m) => {
-        if (m.name === SELF_EXT_KEY) return true;
-        return pDisabled.has(m.name) === curDisabledNow.has(m.name);
-      });
-      if (isSame) chip.classList.add("is-active");
-      chip.innerHTML = `<span class="exm-preset-apply"></span><span class="exm-preset-del" title="삭제">×</span>`;
-      chip.querySelector(".exm-preset-apply").textContent = p.name;
-      chip.addEventListener("click", async () => {
-        if (presetApplying) return;
-        presetApplying = true;
-        chip.classList.add("is-busy");
-        try {
-          const targetDisabled = new Set(p.disabled || []);
-          targetDisabled.delete(SELF_EXT_KEY);
-          const curDisabled = getDisabledSet();
-          const tasks = [];
-          for (const m of allMetas) {
-            if (m.name === SELF_EXT_KEY) continue;
-            const shouldDisable = targetDisabled.has(m.name);
-            const isDisabled = curDisabled.has(m.name);
-            if (shouldDisable && !isDisabled) tasks.push(disableExtension(m.name, false));
-            if (!shouldDisable && isDisabled) tasks.push(enableExtension(m.name, false));
-          }
-          await Promise.all(tasks);
-          pendingReload = true;
-          wrap.querySelector("#exm_reload_bar")?.classList.add("is-visible");
-          renderPresets();
-          renderList();
-          toastr?.success?.(`'${p.name}' 모드로 맞췄어요! 새로고침하면 적용됩니다.`, "📦 확장 매니저");
-        } finally {
-          presetApplying = false;
-          chip.classList.remove("is-busy");
-        }
-      });
-      chip.querySelector(".exm-preset-del").addEventListener("click", (e) => {
-        e.stopPropagation();
-        s.presets.splice(idx, 1);
-        saveSettings();
-        renderPresets();
-      });
-      bar.appendChild(chip);
-    });
-
-    const saveBtn = document.createElement("button");
-    saveBtn.type = "button";
-    saveBtn.className = "menu_button exm-mini-btn";
-    saveBtn.textContent = "+ 현재 상태 저장";
-    saveBtn.addEventListener("click", async () => {
-      const mWrap = document.createElement("div");
-      mWrap.style.cssText = "display:flex; flex-direction:column; gap:8px; text-align:left;";
-      mWrap.innerHTML = `
-        <div style="font-weight:700;">💾 현재 확장 조합 저장</div>
-        <input type="text" id="exm_preset_name" class="text_pole" placeholder="예: 평소 RP용, 초경량 모드" />
-      `;
-      const ok = await callGenericPopup(mWrap, POPUP_TYPE.CONFIRM, "", { okButton: "저장", cancelButton: "취소" });
-      if (!ok) return;
-      const name = mWrap.querySelector("#exm_preset_name")?.value?.trim();
-      if (!name) return;
-      s.presets.push({
-        name,
-        disabled: Array.from(getDisabledSet()),
-      });
-      saveSettings();
-      renderPresets();
-    });
-    bar.appendChild(saveBtn);
   };
 
   const renderList = () => {
@@ -952,7 +869,6 @@ async function openExtensionManagerModal() {
   });
 
   allMetas = await discoverAllThirdPartyExtensions(includeSystem);
-  renderPresets();
   renderList();
 
   // 백그라운드에서 용량/줄 수 조용히 측정 후 한 번만 표시 갱신
