@@ -520,10 +520,10 @@ async function openExtensionManagerModal() {
       const chips = cWrap.querySelector("#exm_cat_chips");
       s.categories.forEach((cat, idx) => {
         const chip = document.createElement("span");
-        chip.className = "exm-preset-chip";
-        chip.innerHTML = `<span class="c-name"></span>${s.categories.length > 1 ? `<span class="exm-preset-del" title="삭제">×</span>` : ""}`;
+        chip.className = "exm-cat-chip";
+        chip.innerHTML = `<span class="c-name"></span>${s.categories.length > 1 ? `<span class="exm-cat-del" title="삭제">×</span>` : ""}`;
         chip.querySelector(".c-name").textContent = cat;
-        chip.querySelector(".exm-preset-del")?.addEventListener("click", () => {
+        chip.querySelector(".exm-cat-del")?.addEventListener("click", () => {
           s.categories.splice(idx, 1);
           saveSettings();
           renderChips();
