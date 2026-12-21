@@ -196,6 +196,25 @@
   flex: 0 0 auto;
 }
 
+@media (max-width: 640px) {
+  .exm-card-top {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .exm-card-left {
+    flex: 1 1 100%;
+  }
+  .exm-card-title {
+    white-space: normal;
+    word-break: keep-all;
+    line-height: 1.3;
+  }
+  .exm-card-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
 .exm-mini-btn {
   padding: 2px 7px !important;
   font-size: 0.8em !important;

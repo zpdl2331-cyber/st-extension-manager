@@ -126,7 +126,7 @@ async function fetchExtensionMeta(extName) {
     rawDesc,
     readmeSnippet,
     codeSnippet,
-    autoTag: inferAutoTag(`${displayName} ${folder} ${rawDesc}`),
+    autoTag: inferAutoTag(displayName, folder, rawDesc),
     codeBytes: null,
     hasUpdate: false,
   };
@@ -134,14 +134,21 @@ async function fetchExtensionMeta(extName) {
   return info;
 }
 
-function inferAutoTag(text) {
-  const t = String(text || "").toLowerCase();
-  if (/(프롬프트|prompt|preset|프리셋|토글|toggle|ooc|regex|정규식|주입|inject|로어북|lorebook|world\s*info)/.test(t)) return "프롬프트";
-  if (/(번역|translat|papago|deepl|glm-fast|tl-)/.test(t)) return "번역";
-  if (/(테마|theme|css|ui|폰트|font|꾸미|deco|topbar|bar|icon|배경|layout|korfont)/.test(t)) return "UI";
-  if (/(연출|효과|소리|sound|bgm|tts|이미지|image|expression|표정|cg|카드|card|큐카드|cue)/.test(t)) return "연출";
-  if (/(노트|기억|요약|일기|편지|속마음|메시지|imessage|인풋|대필|리롤|reroll|소믈리에|비교|백업|로그)/.test(t)) return "RP보조";
-  return "편의";
+function inferAutoTag(displayName, folder, rawDesc) {
+  const matchRules = (t) => {
+    if (/(프롬프트|prompt|preset|프리셋|토글|toggle|ooc|regex|정규식|주입|inject|로어북|lorebook|world\s*info)/.test(t)) return "프롬프트";
+    if (/(노트|기억|요약|일기|편지|속마음|메시지|imessage|인풋|대필|리롤|reroll|소믈리에|sommelier|비교|comparator|백업|로그|상태창|status)/.test(t)) return "RP보조";
+    if (/(번역|translat|papago|deepl|glm-fast|tl-|silly-pop|phrase-desk|verba)/.test(t)) return "번역";
+    if (/(테마|theme|css|ui|폰트|font|꾸미|deco|topbar|bar|icon|배경|layout|korfont|키보드)/.test(t)) return "UI";
+    if (/(연출|효과|소리|sound|bgm|tts|이미지|image|expression|표정|cg|카드|card|큐카드|cue)/.test(t)) return "연출";
+    return "";
+  };
+  // 1순위: 확장 이름과 폴더명으로 먼저 판별 (설명 속 부가 단어 오분류 방지)
+  const byTitle = matchRules(`${displayName || ""} ${folder || ""}`.toLowerCase());
+  if (byTitle) return byTitle;
+  // 2순위: 설명 텍스트로 보조 판별
+  const byDesc = matchRules(String(rawDesc || "").toLowerCase());
+  return byDesc || "편의";
 }
 
 async function measureExtensionCodeSize(meta) {
