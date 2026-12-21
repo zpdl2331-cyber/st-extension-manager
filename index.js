@@ -660,7 +660,20 @@ async function openExtensionManagerModal() {
         if (isDrawerClosed) {
           drawer.querySelector(".inline-drawer-toggle")?.click();
         }
-        drawer.scrollIntoView({ behavior: "smooth", block: "start" });
+        // 바깥 전체 화면(상단 도구모음)이 밀리지 않게 설정 패널 내부 스크롤만 이동
+        let scroller = drawer.parentElement;
+        while (scroller && scroller !== document.body && scroller !== document.documentElement) {
+          const ov = getComputedStyle(scroller).overflowY;
+          if ((ov === "auto" || ov === "scroll") && scroller.scrollHeight > scroller.clientHeight) {
+            break;
+          }
+          scroller = scroller.parentElement;
+        }
+        if (scroller && scroller !== document.body && scroller !== document.documentElement) {
+          const topOffset =
+            drawer.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 8;
+          scroller.scrollTo({ top: Math.max(0, topOffset), behavior: "smooth" });
+        }
         drawer.classList.add("exm-jump-highlight");
         setTimeout(() => drawer.classList.remove("exm-jump-highlight"), 1800);
       }, 150);
