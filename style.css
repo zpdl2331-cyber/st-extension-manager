@@ -1,0 +1,240 @@
+/* 📦 확장 매니저 스타일 (실리태번 테마 변수 동기화) */
+.exm-settings-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 2px;
+  font-size: 0.92em;
+}
+
+.exm-btn-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.exm-btn-row .menu_button {
+  flex: 1 1 auto;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.exm-primary-btn {
+  background: var(--SmartThemeQuoteColor, #6c8ebf) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  font-weight: 700 !important;
+}
+
+.exm-hint {
+  font-size: 0.82em;
+  opacity: 0.78;
+  line-height: 1.4;
+}
+
+/* 매니저 모달 */
+.exm-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  font-size: 0.93em;
+  max-height: 76vh;
+}
+
+.exm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.exm-toolbar input[type="search"] {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.exm-toolbar select {
+  flex: 0 1 auto;
+  width: auto !important;
+}
+
+.exm-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.84em;
+  opacity: 0.88;
+}
+
+.exm-preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.14));
+  background: rgba(128, 128, 128, 0.08);
+}
+
+.exm-preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.2));
+  background: rgba(128, 128, 128, 0.14);
+  font-size: 0.82em;
+  cursor: pointer;
+}
+
+.exm-preset-chip .exm-preset-del {
+  opacity: 0.7;
+  font-weight: 700;
+  padding-left: 3px;
+}
+
+.exm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  padding-right: 2px;
+}
+
+.exm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.14));
+  background: var(--SmartThemeBlurTintColor, rgba(128, 128, 128, 0.08));
+}
+
+.exm-card.is-disabled {
+  opacity: 0.62;
+}
+
+.exm-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.exm-card-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.exm-card-title {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exm-badge {
+  font-size: 0.74em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(128, 128, 128, 0.2);
+  flex: 0 0 auto;
+}
+
+.exm-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+.exm-mini-btn {
+  padding: 2px 7px !important;
+  font-size: 0.8em !important;
+  min-height: 24px !important;
+  width: auto !important;
+}
+
+.exm-desc {
+  font-size: 0.83em;
+  opacity: 0.85;
+  line-height: 1.38;
+  word-break: break-word;
+}
+
+.exm-meta {
+  font-size: 0.76em;
+  opacity: 0.62;
+  font-family: monospace;
+}
+
+/* 토글 스위치 */
+.exm-switch {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 21px;
+  flex: 0 0 auto;
+}
+
+.exm-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.exm-slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background: rgba(128, 128, 128, 0.4);
+  border-radius: 999px;
+  transition: 0.2s;
+}
+
+.exm-slider::before {
+  content: "";
+  position: absolute;
+  height: 15px;
+  width: 15px;
+  left: 3px;
+  bottom: 3px;
+  background: #fff;
+  border-radius: 50%;
+  transition: 0.2s;
+}
+
+.exm-switch input:checked + .exm-slider {
+  background: var(--SmartThemeQuoteColor, #4caf87);
+}
+
+.exm-switch input:checked + .exm-slider::before {
+  transform: translateX(17px);
+}
+
+.exm-reload-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 165, 0, 0.16);
+  border: 1px solid rgba(255, 165, 0, 0.45);
+  font-size: 0.86em;
+}
+
+.exm-reload-bar.is-visible {
+  display: flex;
+}

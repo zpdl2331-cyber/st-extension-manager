@@ -1,0 +1,12 @@
+{
+  "display_name": "📦 확장 매니저",
+  "loading_order": 95,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "zpdl2331-cyber",
+  "version": "0.1.0",
+  "homePage": "https://github.com/zpdl2331-cyber/st-extension-manager",
+  "auto_update": true
+}

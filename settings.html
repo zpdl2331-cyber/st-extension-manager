@@ -1,0 +1,34 @@
+<div id="st_extension_manager_settings" class="inline-drawer">
+  <div class="inline-drawer-toggle inline-drawer-header">
+    <b>📦 확장 매니저</b>
+    <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+  </div>
+  <div class="inline-drawer-content">
+    <div class="exm-settings-box">
+      <div class="exm-btn-row">
+        <button type="button" id="exm_open_manager" class="menu_button exm-primary-btn">
+          📦 확장 매니저 열기 (0.1초 로딩)
+        </button>
+      </div>
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+        <input type="checkbox" id="exm_wand_menu" />
+        <span>🪄 요술봉 메뉴에 '확장 매니저' 바로가기 표시</span>
+      </label>
+      <div style="display:flex; flex-direction:column; gap:4px;">
+        <label for="exm_ai_profile" style="font-size:0.86em; font-weight:600;">✨ AI 한 줄 요약용 연결 프로필 (선택)</label>
+        <div style="display:flex; gap:6px;">
+          <select id="exm_ai_profile" class="text_pole" style="flex:1;"></select>
+          <button type="button" id="exm_refresh_profiles" class="menu_button" style="width:auto;" title="프로필 새로고침">🔄</button>
+        </div>
+      </div>
+      <div class="exm-btn-row">
+        <button type="button" id="exm_update_btn" class="menu_button">
+          🔄 1초 업데이트 확인
+        </button>
+      </div>
+      <div class="exm-hint" id="exm_status_msg">
+        실리 기본 확장 관리 창처럼 깃허브를 한꺼번에 검사하지 않아 0.1초 만에 열립니다!
+      </div>
+    </div>
+  </div>
+</div>
