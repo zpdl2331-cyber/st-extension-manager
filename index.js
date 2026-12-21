@@ -595,6 +595,71 @@ async function openExtensionManagerModal() {
     renderList();
   };
 
+  const normKey = (str) =>
+    String(str || "")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]/gu, "");
+
+  const findExtensionDrawer = (meta) => {
+    const drawers = Array.from(
+      document.querySelectorAll("#extensions_settings .inline-drawer, #extensions_settings2 .inline-drawer")
+    );
+    if (drawers.length === 0) return null;
+
+    const dispNorm = normKey(meta.displayName);
+    const folderNorm = normKey(meta.folder).replace(/^st/, "");
+
+    for (const d of drawers) {
+      const headerEl = d.querySelector(".inline-drawer-header b, .inline-drawer-header span, .inline-drawer-header");
+      const headNorm = normKey(headerEl?.textContent || "");
+      if (dispNorm.length >= 2 && headNorm && (headNorm === dispNorm || headNorm.includes(dispNorm) || dispNorm.includes(headNorm))) {
+        return d;
+      }
+      const idPool = [d.id, d.firstElementChild?.id, ...Array.from(d.querySelectorAll("[id]")).slice(0, 4).map((el) => el.id)]
+        .map(normKey)
+        .filter(Boolean);
+      if (folderNorm.length >= 3 && idPool.some((id) => id.includes(folderNorm))) {
+        return d;
+      }
+    }
+    return null;
+  };
+
+  const jumpToExtensionSettings = (meta) => {
+    const drawer = findExtensionDrawer(meta);
+    if (!drawer) {
+      toastr?.info?.("이 확장은 확장 탭에 별도 설정 서랍이 없어요.", "📦 확장 매니저");
+      return;
+    }
+
+    // 현재 매니저 팝업 닫기
+    const closeBtn = wrap.closest(".popup, dialog")?.querySelector(".popup-button-ok, .menu_button");
+    closeBtn?.click();
+
+    setTimeout(() => {
+      const extBtn = document.querySelector("#extensions-settings-button .drawer-toggle");
+      const extDrawerContent = document.querySelector("#extensions-settings-button .drawer-content, #rm_extensions_block");
+      const isClosed =
+        extDrawerContent &&
+        !extDrawerContent.classList.contains("openDrawer") &&
+        getComputedStyle(extDrawerContent).display === "none";
+      if (isClosed && extBtn) {
+        extBtn.click();
+      }
+
+      setTimeout(() => {
+        const content = drawer.querySelector(".inline-drawer-content");
+        const isDrawerClosed = content && getComputedStyle(content).display === "none";
+        if (isDrawerClosed) {
+          drawer.querySelector(".inline-drawer-toggle")?.click();
+        }
+        drawer.scrollIntoView({ behavior: "smooth", block: "start" });
+        drawer.classList.add("exm-jump-highlight");
+        setTimeout(() => drawer.classList.remove("exm-jump-highlight"), 1800);
+      }, 150);
+    }, 120);
+  };
+
   const renderList = () => {
     const q = (wrap.querySelector("#exm_search")?.value || "").trim().toLowerCase();
     const stateFilter = wrap.querySelector("#exm_filter_state")?.value || "all";
@@ -661,6 +726,7 @@ async function openExtensionManagerModal() {
       const isSelf = meta.name === SELF_EXT_KEY;
       const note = s.notes?.[meta.name] || {};
       const effectiveTag = note.tag || meta.autoTag || "편의";
+      const hasDrawer = !isOff && Boolean(findExtensionDrawer(meta));
       const descText = note.summary || meta.rawDesc || "설명이 없습니다. (✏️ 메모 또는 ✨ 요약 버튼으로 추가)";
       const sizeLabel =
         meta.codeBytes !== null && meta.codeBytes > 0
@@ -679,6 +745,7 @@ async function openExtensionManagerModal() {
             ${meta.version ? `<span class="exm-badge">v${meta.version}</span>` : ""}
           </div>
           <div class="exm-card-actions">
+            ${hasDrawer ? `<button type="button" class="menu_button exm-mini-btn exm-go-set" title="실리 확장 탭에서 이 확장 설정 바로 열기">⚙️</button>` : ""}
             ${meta.type !== "system" ? `<button type="button" class="menu_button exm-mini-btn exm-upd" title="이 확장만 업데이트 확인">🔄</button>` : ""}
             <button type="button" class="menu_button exm-mini-btn exm-ai1" title="AI로 한 줄 요약">✨</button>
             <button type="button" class="menu_button exm-mini-btn exm-memo" title="직접 한 줄 메모 수정">✏️</button>
@@ -704,6 +771,10 @@ async function openExtensionManagerModal() {
         pendingReload = true;
         wrap.querySelector("#exm_reload_bar")?.classList.add("is-visible");
         renderList();
+      });
+
+      card.querySelector(".exm-go-set")?.addEventListener("click", () => {
+        jumpToExtensionSettings(meta);
       });
 
       card.querySelector(".exm-upd")?.addEventListener("click", (e) => {
