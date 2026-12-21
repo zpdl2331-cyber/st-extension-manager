@@ -21,8 +21,8 @@
 }
 
 .exm-primary-btn {
-  background: var(--SmartThemeQuoteColor, #6c8ebf) !important;
-  color: #fff !important;
+  background: #5b7bb2 !important;
+  color: #ffffff !important;
   border-color: transparent !important;
   font-weight: 700 !important;
 }

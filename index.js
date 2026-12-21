@@ -86,8 +86,21 @@ async function fetchExtensionMeta(extName) {
       if (!rawDesc) {
         const lines = md
           .split(/\r?\n/)
-          .map((l) => l.replace(/^#+\s*/, "").replace(/^>\s*/, "").replace(/[*_`]/g, "").trim())
-          .filter((l) => l.length >= 6 && !/^!\[/.test(l) && !/^https?:\/\//.test(l));
+          .map((l) =>
+            l
+              .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+              .replace(/^#+\s*/, "")
+              .replace(/^>\s*/, "")
+              .replace(/[*_`]/g, "")
+              .trim()
+          )
+          .filter(
+            (l) =>
+              l.length >= 6 &&
+              !/^!\[/.test(l) &&
+              !/^https?:\/\//.test(l) &&
+              !/^(english|한국어|korean|日本語|中文)(\s*\|\s*(english|한국어|korean|日本語|中文))+$/i.test(l)
+          );
         rawDesc = lines.slice(0, 2).join(" · ").slice(0, 140);
       }
     }
@@ -124,9 +137,9 @@ async function fetchExtensionMeta(extName) {
 
 function inferAutoTag(text) {
   const t = String(text || "").toLowerCase();
+  if (/(프롬프트|prompt|preset|프리셋|토글|toggle|ooc|regex|정규식|주입|inject|로어북|lorebook|world\s*info)/.test(t)) return "프롬프트";
   if (/(번역|translat|papago|deepl|glm-fast|tl-)/.test(t)) return "번역";
   if (/(테마|theme|css|ui|폰트|font|꾸미|deco|topbar|bar|icon|배경|layout|korfont)/.test(t)) return "UI";
-  if (/(프롬프트|prompt|preset|프리셋|토글|toggle|ooc|regex|정규식|주입|inject)/.test(t)) return "프롬프트";
   if (/(연출|효과|소리|sound|bgm|tts|이미지|image|expression|표정|cg|카드|card|큐카드|cue)/.test(t)) return "연출";
   if (/(노트|기억|요약|일기|편지|속마음|메시지|imessage|인풋|대필|리롤|reroll|소믈리에|비교|백업|로그)/.test(t)) return "RP보조";
   return "편의";
@@ -401,7 +414,7 @@ async function openExtensionManagerModal() {
     <div class="exm-preset-bar" id="exm_preset_bar"></div>
 
     <div class="exm-reload-bar ${pendingReload ? "is-visible" : ""}" id="exm_reload_bar">
-      <span>⚡ 켜고 끄기 변경사항이 있어요. 새로고침하면 적용됩니다!</span>
+      <span>✅ 자동 저장됨 — 원하는 만큼 다 껐다 켠 뒤, 마지막에 한 번만 새로고침하세요!</span>
       <button type="button" id="exm_apply_reload" class="menu_button exm-primary-btn exm-mini-btn">🔄 지금 새로고침</button>
     </div>
 
