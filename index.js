@@ -245,17 +245,24 @@ async function checkSingleExtensionVersion(meta) {
       : { "Content-Type": "application/json" };
 
   const tryVer = async (extParam, global) => {
-    const res = await fetch("/api/extensions/version", {
-      method: "POST",
-      headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ extensionName: extParam, global }),
-    });
-    if (!res.ok) {
-      const err = new Error(`HTTP ${res.status}`);
-      err.status = res.status;
-      throw err;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch("/api/extensions/version", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ extensionName: extParam, global }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) {
+        const err = new Error(`HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
     }
-    return res.json();
   };
 
   const candidates = [
@@ -774,21 +781,29 @@ async function openExtensionManagerModal() {
     const worker = async () => {
       while (idx < targets.length) {
         const cur = targets[idx++];
-        await checkSingleExtensionVersion(cur);
-        done++;
-        btn.textContent = `⏳ ${done}/${targets.length}`;
+        try {
+          await checkSingleExtensionVersion(cur);
+        } catch {
+          cur.hasUpdate = false;
+        } finally {
+          done++;
+          btn.textContent = `⏳ ${done}/${targets.length}`;
+        }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(6, targets.length) }, worker));
-    btn.textContent = "🔍 업데이트 확인";
-    btn.disabled = false;
-    const found = targets.filter((m) => m.hasUpdate).length;
-    if (found === 0) {
-      toastr?.info?.("모든 확장이 최신 버전이에요!", "📦 확장 매니저");
-    } else {
-      toastr?.success?.(`${found}개 확장에 새 업데이트가 있어요!`, "📦 확장 매니저");
+    try {
+      await Promise.all(Array.from({ length: Math.min(6, targets.length) }, worker));
+      const found = targets.filter((m) => m.hasUpdate).length;
+      if (found === 0) {
+        toastr?.info?.("모든 확장이 최신 버전이에요!", "📦 확장 매니저");
+      } else {
+        toastr?.success?.(`${found}개 확장에 새 업데이트가 있어요!`, "📦 확장 매니저");
+      }
+      renderList();
+    } finally {
+      btn.textContent = "🔍 업데이트 확인";
+      btn.disabled = false;
     }
-    renderList();
   });
 
   wrap.querySelector("#exm_batch_update")?.addEventListener("click", async (e) => {
