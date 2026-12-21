@@ -634,9 +634,14 @@ async function openExtensionManagerModal() {
       return;
     }
 
-    // 현재 매니저 팝업 닫기
-    const closeBtn = wrap.closest(".popup, dialog")?.querySelector(".popup-button-ok, .menu_button");
-    closeBtn?.click();
+    // 현재 매니저 팝업만 정확히 닫기 (본문 안의 .menu_button 오클릭 방지)
+    const popupEl = wrap.closest("dialog, .popup");
+    const closeBtn = popupEl?.querySelector(".popup-controls .popup-button-ok, .popup-controls .menu_button, .popup-button-ok");
+    if (closeBtn) {
+      closeBtn.click();
+    } else if (typeof popupEl?.close === "function") {
+      popupEl.close();
+    }
 
     setTimeout(() => {
       const extBtn = document.querySelector("#extensions-settings-button .drawer-toggle");
