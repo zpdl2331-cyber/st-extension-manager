@@ -20,8 +20,19 @@
   white-space: nowrap;
 }
 
-.exm-primary-btn {
-  background: #5b7bb2 !important;
+.exm-primary-btn,
+.exm-settings-box .exm-primary-btn,
+.exm-modal .exm-primary-btn {
+  background: #4669a3 !important;
+  background-color: #4669a3 !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  font-weight: 700 !important;
+}
+
+.exm-modal #exm_batch_update {
+  background: #257a4b !important;
+  background-color: #257a4b !important;
   color: #ffffff !important;
   border-color: transparent !important;
   font-weight: 700 !important;
