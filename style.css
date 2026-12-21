@@ -48,6 +48,29 @@
   font-weight: 700;
 }
 
+.exm-badge-update {
+  background: rgba(46, 204, 113, 0.24) !important;
+  border: 1px solid rgba(46, 204, 113, 0.55);
+  color: inherit;
+  font-weight: 700;
+}
+
+.exm-update-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(46, 204, 113, 0.14);
+  border: 1px solid rgba(46, 204, 113, 0.45);
+  font-size: 0.85em;
+}
+
+.exm-update-bar.is-visible {
+  display: flex;
+}
+
 /* 매니저 모달 */
 .exm-modal {
   display: flex;

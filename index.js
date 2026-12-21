@@ -130,6 +130,7 @@ async function fetchExtensionMeta(extName) {
     codeSnippet,
     autoTag: inferAutoTag(`${displayName} ${folder} ${rawDesc}`),
     codeBytes: null,
+    hasUpdate: false,
   };
   metaCache.set(extName, info);
   return info;
@@ -232,7 +233,44 @@ async function summarizeExtensionWithAI(meta) {
   return { tag: "기타", summary: raw.slice(0, 60) };
 }
 
-async function updateSingleExtension(meta, btnEl) {
+async function checkSingleExtensionVersion(meta) {
+  const headers =
+    typeof getContext().getRequestHeaders === "function"
+      ? getContext().getRequestHeaders()
+      : { "Content-Type": "application/json" };
+
+  const tryVer = async (extParam, global) => {
+    const res = await fetch("/api/extensions/version", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ extensionName: extParam, global }),
+    });
+    if (!res.ok) {
+      const err = new Error(`HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+    return res.json();
+  };
+
+  const candidates = [
+    { ext: meta.folder, g: meta.type === "global" },
+    { ext: meta.name, g: meta.type === "global" },
+  ];
+  for (const c of candidates) {
+    try {
+      const data = await tryVer(c.ext, c.g);
+      meta.hasUpdate = data?.isUpToDate === false;
+      return meta.hasUpdate;
+    } catch (e) {
+      if (e.status !== 404) break;
+    }
+  }
+  meta.hasUpdate = false;
+  return false;
+}
+
+async function updateSingleExtension(meta, btnEl, onUpdated) {
   const orig = btnEl.textContent;
   btnEl.textContent = "⏳";
   btnEl.disabled = true;
@@ -285,7 +323,9 @@ async function updateSingleExtension(meta, btnEl) {
       toastr?.info?.(`'${meta.displayName}'은(는) 이미 최신입니다.`, "📦 확장 매니저");
     } else {
       pendingReload = true;
+      meta.hasUpdate = false;
       document.getElementById("exm_reload_bar")?.classList.add("is-visible");
+      onUpdated?.();
       toastr?.success?.(`'${meta.displayName}' 업데이트 완료! 새로고침하면 적용돼요.`, "📦 확장 매니저");
     }
   } catch (err) {
@@ -405,6 +445,9 @@ async function openExtensionManagerModal() {
           <input type="checkbox" id="exm_inc_sys" />
           <span>기본 확장 포함</span>
         </label>
+        <button type="button" id="exm_check_updates" class="menu_button exm-mini-btn" title="누를 때만 전체 확장 업데이트 여부를 확인합니다">
+          🔍 업데이트 확인
+        </button>
         <button type="button" id="exm_ai_batch" class="menu_button exm-mini-btn" title="설명이 없는 확장들을 AI로 한 줄 요약합니다">
           ✨ 빈 설명 AI 요약
         </button>
@@ -412,6 +455,11 @@ async function openExtensionManagerModal() {
     </div>
 
     <div class="exm-preset-bar" id="exm_preset_bar"></div>
+
+    <div class="exm-update-bar" id="exm_update_bar">
+      <span id="exm_update_text">⬆️ 새 업데이트가 있습니다!</span>
+      <button type="button" id="exm_batch_update" class="menu_button exm-primary-btn exm-mini-btn">🚀 일괄 업데이트</button>
+    </div>
 
     <div class="exm-reload-bar ${pendingReload ? "is-visible" : ""}" id="exm_reload_bar">
       <span>✅ 자동 저장됨 — 원하는 만큼 다 껐다 켠 뒤, 마지막에 한 번만 새로고침하세요!</span>
@@ -453,7 +501,7 @@ async function openExtensionManagerModal() {
         <div style="font-weight:700;">🏷️ 내 카테고리 관리</div>
         <div id="exm_cat_chips" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
         <div style="display:flex; gap:6px;">
-          <input type="text" id="exm_new_cat" class="text_pole" placeholder="새 카테고리 이름 (예: 내 최애, 상태창)" style="flex:1;" />
+          <input type="text" id="exm_new_cat" class="text_pole" placeholder="새 카테고리 이름 (예: 필수, 테스트중, 가끔 씀)" style="flex:1;" />
           <button type="button" id="exm_add_cat_btn" class="menu_button" style="width:auto;">추가</button>
         </div>
       `;
@@ -619,6 +667,14 @@ async function openExtensionManagerModal() {
       return a.displayName.localeCompare(b.displayName, "ko");
     });
 
+    const updatable = allMetas.filter((m) => m.hasUpdate);
+    const updBar = wrap.querySelector("#exm_update_bar");
+    const updTxt = wrap.querySelector("#exm_update_text");
+    if (updBar) {
+      updBar.classList.toggle("is-visible", updatable.length > 0);
+      if (updTxt) updTxt.textContent = `⬆️ 업데이트 가능 ${updatable.length}개 (개별 🔄 클릭 또는 일괄 적용)`;
+    }
+
     const enabledCount = allMetas.filter((m) => !disabledSet.has(m.name)).length;
     const statEl = wrap.querySelector("#exm_stat_text");
     if (statEl) {
@@ -667,6 +723,7 @@ async function openExtensionManagerModal() {
           <div class="exm-card-title-wrap">
             <span class="exm-card-title"></span>
             <span class="exm-badge exm-tag-badge"></span>
+            ${meta.hasUpdate ? `<span class="exm-badge exm-badge-update">⬆️ 업데이트 가능</span>` : ""}
             ${isChanged ? `<span class="exm-badge exm-badge-changed">⚡ 변경됨</span>` : ""}
             ${meta.version ? `<span class="exm-badge">v${meta.version}</span>` : ""}
           </div>
@@ -699,7 +756,7 @@ async function openExtensionManagerModal() {
       });
 
       card.querySelector(".exm-upd")?.addEventListener("click", (e) => {
-        updateSingleExtension(meta, e.currentTarget);
+        updateSingleExtension(meta, e.currentTarget, renderList);
       });
 
       card.querySelector(".exm-del")?.addEventListener("click", async () => {
@@ -760,6 +817,49 @@ async function openExtensionManagerModal() {
   wrap.querySelector("#exm_inc_sys")?.addEventListener("change", async (e) => {
     includeSystem = Boolean(e.target.checked);
     allMetas = await discoverAllThirdPartyExtensions(includeSystem);
+    renderList();
+  });
+
+  wrap.querySelector("#exm_check_updates")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    const targets = allMetas.filter((m) => m.type !== "system");
+    if (targets.length === 0) return;
+    btn.disabled = true;
+    let done = 0;
+    let idx = 0;
+    const worker = async () => {
+      while (idx < targets.length) {
+        const cur = targets[idx++];
+        await checkSingleExtensionVersion(cur);
+        done++;
+        btn.textContent = `⏳ ${done}/${targets.length}`;
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(6, targets.length) }, worker));
+    btn.textContent = "🔍 업데이트 확인";
+    btn.disabled = false;
+    const found = targets.filter((m) => m.hasUpdate).length;
+    if (found === 0) {
+      toastr?.info?.("모든 확장이 최신 버전이에요!", "📦 확장 매니저");
+    } else {
+      toastr?.success?.(`${found}개 확장에 새 업데이트가 있어요!`, "📦 확장 매니저");
+    }
+    renderList();
+  });
+
+  wrap.querySelector("#exm_batch_update")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    const targets = allMetas.filter((m) => m.hasUpdate);
+    if (targets.length === 0) return;
+    btn.disabled = true;
+    let done = 0;
+    for (const m of targets) {
+      btn.textContent = `⏳ ${++done}/${targets.length}`;
+      const dummy = { textContent: "", disabled: false };
+      await updateSingleExtension(m, dummy);
+    }
+    btn.textContent = "🚀 일괄 업데이트";
+    btn.disabled = false;
     renderList();
   });
 
