@@ -33,6 +33,21 @@
   line-height: 1.4;
 }
 
+.exm-recommend-box {
+  font-size: 0.81em;
+  line-height: 1.4;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgba(76, 175, 135, 0.14);
+  border: 1px solid rgba(76, 175, 135, 0.35);
+}
+
+.exm-badge-changed {
+  background: rgba(255, 165, 0, 0.25) !important;
+  color: inherit;
+  font-weight: 700;
+}
+
 /* 매니저 모달 */
 .exm-modal {
   display: flex;
