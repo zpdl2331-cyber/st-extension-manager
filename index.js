@@ -102,7 +102,6 @@ async function fetchExtensionMeta(extName) {
     readmeSnippet,
     autoTag: inferAutoTag(`${displayName} ${folder} ${rawDesc}`),
     codeBytes: null,
-    codeLines: null,
   };
   metaCache.set(extName, info);
   return info;
@@ -121,7 +120,6 @@ function inferAutoTag(text) {
 async function measureExtensionCodeSize(meta) {
   if (meta.codeBytes !== null) return meta;
   let bytes = 0;
-  let lines = 0;
   const files = [meta.jsFile, meta.cssFile].filter(Boolean);
   if (files.length === 0) files.push("index.js", "style.css");
 
@@ -132,13 +130,11 @@ async function measureExtensionCodeSize(meta) {
         if (!res.ok) return;
         const txt = await res.text();
         bytes += new TextEncoder().encode(txt).length;
-        lines += txt ? txt.split(/\r?\n/).length : 0;
       } catch {}
     })
   );
 
   meta.codeBytes = bytes;
-  meta.codeLines = lines;
   return meta;
 }
 
@@ -492,7 +488,7 @@ async function openExtensionManagerModal() {
       const descText = note.summary || meta.rawDesc || "설명이 없습니다. (✏️ 메모 또는 ✨ 요약 버튼으로 추가)";
       const sizeLabel =
         meta.codeBytes !== null && meta.codeBytes > 0
-          ? ` · ${Math.max(1, Math.round(meta.codeBytes / 1024))}KB (${meta.codeLines.toLocaleString()}줄)`
+          ? ` · ${Math.max(1, Math.round(meta.codeBytes / 1024))}KB`
           : "";
 
       const card = document.createElement("div");
