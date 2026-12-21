@@ -68,6 +68,8 @@ async function fetchExtensionMeta(extName) {
   const displayName = manifest?.display_name || manifest?.name || folder;
   const version = manifest?.version || "";
   const homePage = manifest?.homePage || "";
+  const jsFile = manifest?.js || "";
+  const cssFile = manifest?.css || "";
   let rawDesc = manifest?.description || "";
   let readmeSnippet = "";
 
@@ -94,11 +96,50 @@ async function fetchExtensionMeta(extName) {
     displayName,
     version,
     homePage,
+    jsFile,
+    cssFile,
     rawDesc,
     readmeSnippet,
+    autoTag: inferAutoTag(`${displayName} ${folder} ${rawDesc}`),
+    codeBytes: null,
+    codeLines: null,
   };
   metaCache.set(extName, info);
   return info;
+}
+
+function inferAutoTag(text) {
+  const t = String(text || "").toLowerCase();
+  if (/(번역|translat|papago|deepl|glm-fast|tl-)/.test(t)) return "번역";
+  if (/(테마|theme|css|ui|폰트|font|꾸미|deco|topbar|bar|icon|배경|layout|korfont)/.test(t)) return "UI";
+  if (/(프롬프트|prompt|preset|프리셋|토글|toggle|ooc|regex|정규식|주입|inject)/.test(t)) return "프롬프트";
+  if (/(연출|효과|소리|sound|bgm|tts|이미지|image|expression|표정|cg|카드|card|큐카드|cue)/.test(t)) return "연출";
+  if (/(노트|기억|요약|일기|편지|속마음|메시지|imessage|인풋|대필|리롤|reroll|소믈리에|비교|백업|로그)/.test(t)) return "RP보조";
+  return "편의";
+}
+
+async function measureExtensionCodeSize(meta) {
+  if (meta.codeBytes !== null) return meta;
+  let bytes = 0;
+  let lines = 0;
+  const files = [meta.jsFile, meta.cssFile].filter(Boolean);
+  if (files.length === 0) files.push("index.js", "style.css");
+
+  await Promise.all(
+    files.map(async (f) => {
+      try {
+        const res = await fetch(`/scripts/extensions/${meta.name}/${f}`, { cache: "no-cache" });
+        if (!res.ok) return;
+        const txt = await res.text();
+        bytes += new TextEncoder().encode(txt).length;
+        lines += txt ? txt.split(/\r?\n/).length : 0;
+      } catch {}
+    })
+  );
+
+  meta.codeBytes = bytes;
+  meta.codeLines = lines;
+  return meta;
 }
 
 async function discoverAllThirdPartyExtensions(includeSystem = false) {
@@ -173,17 +214,27 @@ async function updateSingleExtension(meta, btnEl) {
     typeof getContext().getRequestHeaders === "function"
       ? getContext().getRequestHeaders()
       : { "Content-Type": "application/json" };
-  try {
+
+  const tryReq = async (global) => {
     const res = await fetch("/api/extensions/update", {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
-        extensionName: meta.name,
-        global: meta.type === "global",
+        extensionName: meta.folder,
+        global,
       }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    return res.json();
+  };
+
+  try {
+    let data;
+    try {
+      data = await tryReq(meta.type === "global");
+    } catch {
+      data = await tryReq(meta.type !== "global");
+    }
     if (data?.isUpToDate) {
       toastr?.info?.(`'${meta.displayName}'은(는) 이미 최신입니다.`, "📦 확장 매니저");
     } else {
@@ -196,6 +247,77 @@ async function updateSingleExtension(meta, btnEl) {
   } finally {
     btnEl.textContent = orig;
     btnEl.disabled = false;
+  }
+}
+
+async function installNewExtension(url, btnEl) {
+  const cleanUrl = String(url || "").trim();
+  if (!cleanUrl) {
+    toastr?.warning?.("설치할 깃허브 주소를 입력해 주세요.", "📦 확장 매니저");
+    return false;
+  }
+  const orig = btnEl.textContent;
+  btnEl.textContent = "⏳ 설치 중...";
+  btnEl.disabled = true;
+  const headers =
+    typeof getContext().getRequestHeaders === "function"
+      ? getContext().getRequestHeaders()
+      : { "Content-Type": "application/json" };
+  try {
+    const res = await fetch("/api/extensions/install", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ url: cleanUrl, global: false }),
+    });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => "");
+      throw new Error(errTxt || `HTTP ${res.status}`);
+    }
+    pendingReload = true;
+    document.getElementById("exm_reload_bar")?.classList.add("is-visible");
+    toastr?.success?.("설치 완료! 새로고침하면 새 확장이 적용됩니다.", "📦 확장 매니저");
+    return true;
+  } catch (err) {
+    toastr?.error?.(`설치 실패: ${err?.message || "오류"}`, "📦 확장 매니저");
+    return false;
+  } finally {
+    btnEl.textContent = orig;
+    btnEl.disabled = false;
+  }
+}
+
+async function deleteSingleExtension(meta) {
+  if (meta.name === SELF_EXT_KEY) return false;
+  const ok = await callGenericPopup(
+    `정말 '${meta.displayName}' (${meta.folder}) 확장을 삭제할까요?\n(실제 확장 폴더가 삭제됩니다)`,
+    POPUP_TYPE.CONFIRM,
+    "",
+    { okButton: "삭제", cancelButton: "취소" }
+  );
+  if (!ok) return false;
+
+  const headers =
+    typeof getContext().getRequestHeaders === "function"
+      ? getContext().getRequestHeaders()
+      : { "Content-Type": "application/json" };
+  try {
+    const res = await fetch("/api/extensions/delete", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        extensionName: meta.folder,
+        global: meta.type === "global",
+      }),
+    });
+    if (!res.ok) throw new Error(await res.text().catch(() => `HTTP ${res.status}`));
+    metaCache.delete(meta.name);
+    pendingReload = true;
+    document.getElementById("exm_reload_bar")?.classList.add("is-visible");
+    toastr?.success?.(`'${meta.displayName}' 삭제 완료! 새로고침하면 반영됩니다.`, "📦 확장 매니저");
+    return true;
+  } catch (err) {
+    toastr?.error?.(`삭제 실패: ${err?.message || "오류"}`, "📦 확장 매니저");
+    return false;
   }
 }
 
@@ -220,6 +342,17 @@ async function openExtensionManagerModal() {
         <option value="연출">연출</option>
         <option value="편의">편의</option>
       </select>
+      <select id="exm_sort_by" class="text_pole">
+        <option value="enabled">정렬: 켜진 순</option>
+        <option value="name">정렬: 이름순</option>
+        <option value="size_desc">정렬: 코드 큰 순</option>
+        <option value="size_asc">정렬: 코드 작은 순</option>
+      </select>
+    </div>
+
+    <div class="exm-install-bar">
+      <input type="text" id="exm_install_url" class="text_pole" placeholder="➕ 새 확장 깃허브 주소(.git) 붙여넣기..." />
+      <button type="button" id="exm_install_btn" class="menu_button exm-mini-btn exm-primary-btn">설치</button>
     </div>
 
     <div class="exm-stats">
@@ -303,9 +436,19 @@ async function openExtensionManagerModal() {
     const q = (wrap.querySelector("#exm_search")?.value || "").trim().toLowerCase();
     const stateFilter = wrap.querySelector("#exm_filter_state")?.value || "all";
     const tagFilter = wrap.querySelector("#exm_filter_tag")?.value || "all";
+    const sortBy = wrap.querySelector("#exm_sort_by")?.value || "enabled";
     const disabledSet = getDisabledSet();
 
     const sorted = [...allMetas].sort((a, b) => {
+      if (sortBy === "size_desc") {
+        return (b.codeBytes || 0) - (a.codeBytes || 0);
+      }
+      if (sortBy === "size_asc") {
+        return (a.codeBytes ?? 99999999) - (b.codeBytes ?? 99999999);
+      }
+      if (sortBy === "name") {
+        return a.displayName.localeCompare(b.displayName, "ko");
+      }
       const da = disabledSet.has(a.name) ? 1 : 0;
       const db = disabledSet.has(b.name) ? 1 : 0;
       if (da !== db) return da - db;
@@ -327,9 +470,10 @@ async function openExtensionManagerModal() {
       if (stateFilter === "enabled" && isOff) return false;
       if (stateFilter === "disabled" && !isOff) return false;
       const note = s.notes?.[m.name] || {};
-      if (tagFilter !== "all" && note.tag !== tagFilter) return false;
+      const effectiveTag = note.tag || m.autoTag || "편의";
+      if (tagFilter !== "all" && effectiveTag !== tagFilter) return false;
       if (q) {
-        const hay = `${m.displayName} ${m.folder} ${note.summary || ""} ${m.rawDesc || ""} ${note.tag || ""}`.toLowerCase();
+        const hay = `${m.displayName} ${m.folder} ${note.summary || ""} ${m.rawDesc || ""} ${effectiveTag}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -344,7 +488,12 @@ async function openExtensionManagerModal() {
       const isOff = disabledSet.has(meta.name);
       const isSelf = meta.name === SELF_EXT_KEY;
       const note = s.notes?.[meta.name] || {};
+      const effectiveTag = note.tag || meta.autoTag || "편의";
       const descText = note.summary || meta.rawDesc || "설명이 없습니다. (✏️ 메모 또는 ✨ 요약 버튼으로 추가)";
+      const sizeLabel =
+        meta.codeBytes !== null && meta.codeBytes > 0
+          ? ` · ${Math.max(1, Math.round(meta.codeBytes / 1024))}KB (${meta.codeLines.toLocaleString()}줄)`
+          : "";
 
       const card = document.createElement("div");
       card.className = `exm-card ${isOff ? "is-disabled" : ""}`;
@@ -352,13 +501,14 @@ async function openExtensionManagerModal() {
         <div class="exm-card-top">
           <div class="exm-card-title-wrap">
             <span class="exm-card-title"></span>
-            ${note.tag ? `<span class="exm-badge"></span>` : ""}
+            <span class="exm-badge exm-tag-badge"></span>
             ${meta.version ? `<span class="exm-badge">v${meta.version}</span>` : ""}
           </div>
           <div class="exm-card-actions">
             ${meta.type !== "system" ? `<button type="button" class="menu_button exm-mini-btn exm-upd" title="이 확장만 업데이트 확인">🔄</button>` : ""}
             <button type="button" class="menu_button exm-mini-btn exm-ai1" title="AI로 한 줄 요약">✨</button>
             <button type="button" class="menu_button exm-mini-btn exm-memo" title="직접 한 줄 메모 수정">✏️</button>
+            ${meta.type !== "system" && !isSelf ? `<button type="button" class="menu_button exm-mini-btn exm-del" title="확장 삭제">🗑️</button>` : ""}
             <label class="exm-switch" title="${isSelf ? "확장 매니저 본인은 끌 수 없어요" : "켜기/끄기"}">
               <input type="checkbox" class="exm-toggle" ${!isOff ? "checked" : ""} ${isSelf ? "disabled" : ""} />
               <span class="exm-slider"></span>
@@ -369,9 +519,9 @@ async function openExtensionManagerModal() {
         <div class="exm-meta"></div>
       `;
       card.querySelector(".exm-card-title").textContent = meta.displayName;
-      if (note.tag) card.querySelector(".exm-badge").textContent = note.tag;
+      card.querySelector(".exm-tag-badge").textContent = effectiveTag;
       card.querySelector(".exm-desc").textContent = descText;
-      card.querySelector(".exm-meta").textContent = meta.name;
+      card.querySelector(".exm-meta").textContent = `${meta.name}${sizeLabel}`;
 
       card.querySelector(".exm-toggle")?.addEventListener("change", async (e) => {
         const checked = e.target.checked;
@@ -389,6 +539,14 @@ async function openExtensionManagerModal() {
 
       card.querySelector(".exm-upd")?.addEventListener("click", (e) => {
         updateSingleExtension(meta, e.currentTarget);
+      });
+
+      card.querySelector(".exm-del")?.addEventListener("click", async () => {
+        const removed = await deleteSingleExtension(meta);
+        if (removed) {
+          allMetas = allMetas.filter((x) => x.name !== meta.name);
+          renderList();
+        }
       });
 
       card.querySelector(".exm-ai1")?.addEventListener("click", async (e) => {
@@ -413,10 +571,10 @@ async function openExtensionManagerModal() {
         const cur = note.summary || meta.rawDesc || "";
         const next = prompt(`'${meta.displayName}'의 한 줄 메모를 입력하세요:`, cur);
         if (next === null) return;
-        const tag = prompt("분류 태그를 입력하세요 (UI / 번역 / 프롬프트 / RP보조 / 연출 / 편의 등):", note.tag || "편의");
+        const tag = prompt("분류 태그를 입력하세요 (UI / 번역 / 프롬프트 / RP보조 / 연출 / 편의 등):", effectiveTag);
         s.notes[meta.name] = {
           summary: next.trim(),
-          tag: (tag || "").trim() || "편의",
+          tag: (tag || "").trim() || effectiveTag,
         };
         saveSettings();
         renderList();
@@ -429,6 +587,22 @@ async function openExtensionManagerModal() {
   wrap.querySelector("#exm_search")?.addEventListener("input", renderList);
   wrap.querySelector("#exm_filter_state")?.addEventListener("change", renderList);
   wrap.querySelector("#exm_filter_tag")?.addEventListener("change", renderList);
+  wrap.querySelector("#exm_sort_by")?.addEventListener("change", async () => {
+    const sortBy = wrap.querySelector("#exm_sort_by")?.value;
+    if (sortBy === "size_desc" || sortBy === "size_asc") {
+      await Promise.all(allMetas.map((m) => measureExtensionCodeSize(m)));
+    }
+    renderList();
+  });
+  wrap.querySelector("#exm_install_btn")?.addEventListener("click", async (e) => {
+    const inp = wrap.querySelector("#exm_install_url");
+    const ok = await installNewExtension(inp?.value, e.currentTarget);
+    if (ok) {
+      if (inp) inp.value = "";
+      allMetas = await discoverAllThirdPartyExtensions(includeSystem);
+      renderList();
+    }
+  });
   wrap.querySelector("#exm_apply_reload")?.addEventListener("click", () => location.reload());
   wrap.querySelector("#exm_inc_sys")?.addEventListener("change", async (e) => {
     includeSystem = Boolean(e.target.checked);
@@ -443,19 +617,30 @@ async function openExtensionManagerModal() {
       toastr?.info?.("모든 확장에 이미 설명이 있어요!", "📦 확장 매니저");
       return;
     }
-    if (!confirm(`설명이 저장되지 않은 ${targets.length}개 확장을 AI로 한 줄 요약할까요?`)) return;
+    if (!confirm(`설명이 저장되지 않은 ${targets.length}개 확장을 AI로 동시에 한 줄 요약할까요?`)) return;
     btn.disabled = true;
     let done = 0;
-    for (const m of targets) {
-      btn.textContent = `⏳ ${++done}/${targets.length}`;
-      try {
-        s.notes[m.name] = await summarizeExtensionWithAI(m);
-        saveSettings();
-      } catch (err) {
-        toastr?.error?.(err?.message || "중단됨", "📦 확장 매니저");
-        break;
+    let stopped = false;
+    const concurrency = 5;
+    let idx = 0;
+
+    const worker = async () => {
+      while (!stopped && idx < targets.length) {
+        const cur = targets[idx++];
+        try {
+          s.notes[cur.name] = await summarizeExtensionWithAI(cur);
+          saveSettings();
+        } catch (err) {
+          stopped = true;
+          toastr?.error?.(err?.message || "중단됨", "📦 확장 매니저");
+          break;
+        }
+        done++;
+        btn.textContent = `⏳ ${done}/${targets.length}`;
       }
-    }
+    };
+
+    await Promise.all(Array.from({ length: Math.min(concurrency, targets.length) }, worker));
     btn.textContent = "✨ 빈 설명 AI 요약";
     btn.disabled = false;
     renderList();
@@ -472,6 +657,11 @@ async function openExtensionManagerModal() {
   allMetas = await discoverAllThirdPartyExtensions(includeSystem);
   renderPresets();
   renderList();
+
+  // 백그라운드에서 용량/줄 수 조용히 측정 후 한 번만 표시 갱신
+  Promise.all(allMetas.map((m) => measureExtensionCodeSize(m))).then(() => {
+    if (wrap.isConnected) renderList();
+  });
 
   await popupPromise;
 }
