@@ -22,6 +22,7 @@
 
 .exm-primary-btn,
 .exm-settings-box .exm-primary-btn,
+#st_extension_manager_settings .exm-primary-btn,
 .exm-modal .exm-primary-btn,
 .exm-modal #exm_apply_reload {
   background: #4669a3 !important;
