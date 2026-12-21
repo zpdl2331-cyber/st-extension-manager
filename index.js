@@ -273,12 +273,14 @@ async function checkSingleExtensionVersion(meta) {
     try {
       const data = await tryVer(c.ext, c.g);
       meta.hasUpdate = data?.isUpToDate === false;
+      meta.checkFailed = false;
       return meta.hasUpdate;
     } catch (e) {
       if (e.status !== 404) break;
     }
   }
   meta.hasUpdate = false;
+  meta.checkFailed = true;
   return false;
 }
 
@@ -865,10 +867,12 @@ async function openExtensionManagerModal() {
     try {
       await Promise.all(Array.from({ length: Math.min(6, targets.length) }, worker));
       const found = targets.filter((m) => m.hasUpdate).length;
+      const failed = targets.filter((m) => m.checkFailed).length;
+      const failNote = failed > 0 ? ` (${failed}개는 응답 없음/수동 확장)` : "";
       if (found === 0) {
-        toastr?.info?.("모든 확장이 최신 버전이에요!", "📦 확장 매니저");
+        toastr?.info?.(`모든 확장이 최신 버전이에요!${failNote}`, "📦 확장 매니저");
       } else {
-        toastr?.success?.(`${found}개 확장에 새 업데이트가 있어요!`, "📦 확장 매니저");
+        toastr?.success?.(`${found}개 확장에 새 업데이트가 있어요!${failNote}`, "📦 확장 매니저");
       }
       renderList();
     } finally {
